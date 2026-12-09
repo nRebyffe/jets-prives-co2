@@ -1,4 +1,4 @@
-"""Utilitaires partagés par les scripts."""
+"""Helpers shared by the scripts."""
 import argparse
 import sys
 from pathlib import Path
@@ -14,13 +14,13 @@ def base_parser(description: str) -> argparse.ArgumentParser:
         "--data-dir",
         type=Path,
         default=config.DATA,
-        help="Dossier de données (raw/, processed/, outputs/). "
-        "Défaut : data/. Utiliser data/demo pour la démo.",
+        help="Data folder (raw/, processed/, outputs/). "
+        "Default: data/. Use data/demo for the demo.",
     )
     return p
 
 
 def ref_file(data_dir: Path, name: str) -> Path:
-    """Fichier de référence : <data_dir>/reference/<name> sinon data/reference/<name>."""
+    """Reference file: <data_dir>/reference/<name>, else data/reference/<name>."""
     local = data_dir / "reference" / name
     return local if local.exists() else config.REF / name

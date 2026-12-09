@@ -1,37 +1,38 @@
-"""Collecte les départs OpenSky, un fichier JSON par aéroport et par jour (UTC).
+"""Collect OpenSky departures, one JSON file per airport and per day (UTC).
 
-Reprise automatique : un fichier déjà présent n'est pas re-téléchargé (économise
-les crédits). Les départs ne sont disponibles qu'une fois le lot nocturne passé :
-on collecte donc des jours révolus (hier ou avant).
+Resumable: a file that already exists is never downloaded again (saves credits).
+Departures are only available after OpenSky's nightly batch, so only past days
+(yesterday or earlier) can be collected.
 
-Budget : environ 30 crédits par appel (jour UTC complet) d'après la doc ; le quota
-gratuit est de 4 000 crédits/jour. --max-calls protège ce quota.
+Budget: about 30 credits per call (full UTC day) according to the docs; the free
+quota is 4,000 credits per day. --max-calls protects that quota.
 """
 import json
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from _common import base_parser, config
+
 from ecoflights.opensky import OpenSky
 
 DEFAULT_AIRPORTS = Path(config.REF / "collect_airports.txt")
 
 if __name__ == "__main__":
     p = base_parser(__doc__)
-    p.add_argument("--start", required=True, help="Premier jour UTC, AAAA-MM-JJ")
-    p.add_argument("--days", type=int, default=1, help="Nombre de jours (défaut 1)")
+    p.add_argument("--start", required=True, help="First UTC day, YYYY-MM-DD")
+    p.add_argument("--days", type=int, default=1, help="Number of days (default 1)")
     p.add_argument("--airports", type=Path, default=DEFAULT_AIRPORTS)
-    p.add_argument("--max-calls", type=int, default=120, help="Plafond d'appels API")
+    p.add_argument("--max-calls", type=int, default=120, help="Maximum number of API calls")
     args = p.parse_args()
 
     airports = [
-        l.split("#")[0].strip()
-        for l in args.airports.read_text().splitlines()
-        if l.split("#")[0].strip()
+        line.split("#")[0].strip()
+        for line in args.airports.read_text(encoding="utf-8").splitlines()
+        if line.split("#")[0].strip()
     ]
     start = date.fromisoformat(args.start)
     if start + timedelta(days=args.days - 1) >= datetime.now(timezone.utc).date():
-        raise SystemExit("Choisis des jours révolus (hier ou avant).")
+        raise SystemExit("Pick past days only (yesterday or earlier).")
 
     out_dir = args.data_dir / "raw" / "departures"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -46,9 +47,9 @@ if __name__ == "__main__":
             if f.exists():
                 continue
             if calls >= args.max_calls:
-                raise SystemExit(f"Plafond de {args.max_calls} appels atteint. Relance demain.")
+                raise SystemExit(f"Cap of {args.max_calls} calls reached. Run again tomorrow.")
             flights = api.departures(icao, begin, end)
             calls += 1
             f.write_text(json.dumps(flights))
-            print(f"{icao} {day}: {len(flights)} départs")
-    print(f"Terminé ({calls} appels).")
+            print(f"{icao} {day}: {len(flights)} departures")
+    print(f"Done ({calls} calls).")

@@ -1,7 +1,7 @@
-"""Hypothèses et constantes du projet. Tout ce qui est modifiable est ici.
+"""Project assumptions and constants. Everything that can be tuned lives here.
 
-Chaque valeur marquée (HYPOTHÈSE) est un choix méthodologique à citer
-dans le dashboard / le post LinkedIn.
+Values marked (ASSUMPTION) are methodological choices: cite them whenever the
+results are published.
 """
 from pathlib import Path
 
@@ -13,38 +13,42 @@ PROCESSED = DATA / "processed"
 OUTPUTS = DATA / "outputs"
 DEMO = DATA / "demo"
 
-# --- Conversion carburant -> CO2 ---------------------------------------
-# Facteur standard utilisé pour le kérosène (kg de CO2 par kg de carburant).
+# --- Fuel -> CO2 ------------------------------------------------------------
+# Standard factor for jet fuel (kg of CO2 per kg of fuel burnt).
 CO2_PER_KG_FUEL = 3.16
-# NB : on ne compte que le CO2 direct. Les effets hors-CO2 (traînées, NOx)
-# sont exclus de cette V1 ; à mentionner dans toute communication.
+# Direct CO2 only. Non-CO2 effects (contrails, NOx) are excluded: say so in any
+# communication of the results.
 
-# --- Distance -----------------------------------------------------------
-# (HYPOTHÈSE) La distance réelle volée dépasse l'orthodromie (routes aériennes,
-# approches). 5 % est une valeur de départ à affiner/sourcer.
+# --- Distance ---------------------------------------------------------------
+# (ASSUMPTION) The distance actually flown exceeds the great circle (airways,
+# approaches). 5 % is a common working value.
 ROUTE_EXTENSION = 1.05
 
-# --- Passagers ----------------------------------------------------------
-# (HYPOTHÈSE) Taux de remplissage des vols commerciaux, trois scénarios.
-LOAD_FACTOR = {"bas_impact": 0.90, "central": 0.82, "haut_impact": 0.70}
-# Passagers dans un jet privé. Source : Transport & Environment, « Private jets »
-# (2021, addendum 2024), p. 12, d'après une étude du secteur : 41 % des vols privés
-# sont à vide (repositionnement), les autres transportent 4,7 passagers en moyenne.
-# - central     : moyenne par vol, vols à vide compris : 0,59 x 4,7 = 2,77 passagers.
-#                 Le CO2 des vols à vide est ainsi imputé aux passagers transportés.
-# - bas_impact  : 4,7 passagers (vols à vide ignorés).
-# - haut_impact : 1 seul passager (HYPOTHÈSE, borne haute).
-PAX_PRIVATE = {"bas_impact": 4.7, "central": round(0.59 * 4.7, 2), "haut_impact": 1}
-# Masse passager + bagages (kg) pour estimer la masse au décollage.
+# --- Passengers -------------------------------------------------------------
+SCENARIOS = ("low", "central", "high")  # low / high CO2 per passenger
+
+# (ASSUMPTION) Load factor of airline flights, three scenarios.
+LOAD_FACTOR = {"low": 0.90, "central": 0.82, "high": 0.70}
+
+# Passengers on a private jet. Source: Transport & Environment, "Private jets"
+# (2021, 2024 addendum), p. 12, citing an industry study: 41 % of private flights
+# are empty (repositioning legs); the others carry 4.7 passengers on average.
+# - central: average per flight, empty legs included: 0.59 x 4.7 = 2.77 passengers.
+#            The CO2 of empty legs is thus allocated to the passengers carried.
+# - low:     4.7 passengers (empty legs ignored).
+# - high:    a single passenger (ASSUMPTION, upper bound).
+PAX_PRIVATE = {"low": 4.7, "central": round(0.59 * 4.7, 2), "high": 1}
+
+# Passenger + luggage mass (kg), used for the take-off mass.
 PAYLOAD_KG_PER_PAX = 100
 
-# --- Vols évitables en train ---------------------------------------------
-# Un vol est "évitable" si la paire d'aéroports figure dans
-# data/reference/train_alternatives.csv avec un temps de train <= ce seuil.
+# --- Flights replaceable by train --------------------------------------------
+# A flight is replaceable if its airport pair is listed in
+# data/reference/train_alternatives.csv with a train time <= this threshold.
 TRAIN_MAX_HOURS = 3.0
 
-# --- Équivalence "Français moyen" ------------------------------------------
-# Empreinte carbone annuelle moyenne d'un Français (t CO2e / an).
-# Valeur Insee/SDES pour 2024 : 8,2 t. Les sources varient (9,4 t en 2023
-# selon une autre méthode) : citer l'année et la source dans la communication.
+# --- "Average French person" equivalence -------------------------------------
+# Average annual carbon footprint of a French resident (t CO2e / year).
+# Insee/SDES value for 2024: 8.2 t. Sources vary (9.4 t for 2023 with another
+# method): always cite the year and the source.
 FR_FOOTPRINT_T_PER_YEAR = 8.2

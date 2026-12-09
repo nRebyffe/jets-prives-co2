@@ -1,12 +1,16 @@
-"""Génère le carrousel LinkedIn (10 artboards 1080x1080) au format .dc.html."""
+"""Build the LinkedIn carousel: 10 square slides (1080x1080) as .dc.html artboards.
+
+Usage: python carousel/build_carousel.py [output_dir]   (default: carousel/export)
+Slide text is in French, for the intended audience.
+"""
 import json
 import os
 import sys
 from datetime import datetime, timezone
 
-ROOT = sys.argv[1]
-P = os.path.join(ROOT, "project")
-os.makedirs(P, exist_ok=True)
+ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "export")
+OUT = os.path.join(ROOT, "project")
+os.makedirs(OUT, exist_ok=True)
 
 PAPER, INK, MUTE, LINE = "#F3F4F0", "#111311", "#585C56", "#C9CCC4"
 DISPLAY = "'Archivo', 'Arial Narrow', system-ui, sans-serif"
@@ -75,7 +79,7 @@ def p(text, size=30, color=INK, extra=""):
 
 
 def strip(cells, first_accent=True):
-    """Bande de vol : cellules séparées par des filets, la première sur fond accent."""
+    """Flight strip: cells separated by rules, the first one on the accent colour."""
     out = []
     for k, (label, value) in enumerate(cells):
         bg = "background: {{accent}};" if (k == 0 and first_accent) else ""
@@ -89,7 +93,7 @@ def strip(cells, first_accent=True):
 
 slides = []
 
-# 1. Accroche
+# 1. Hook
 slides.append(("Couverture ×13", f"""
 <div style="{mono(22, INK)}">23 aéroports · 27 480 vols suivis par leur transpondeur</div>
 <div style="display: flex; align-items: flex-end; gap: 40px">
@@ -98,9 +102,9 @@ slides.append(("Couverture ×13", f"""
 </div>
 {h1("Un passager de jet privé émet 13 fois plus de CO₂ qu’un passager d’avion de ligne.", 60)}
 {p("930 kg contre 69 kg par passager, en médiane, sur les vols de 300 à 1 500 km.", 30, MUTE)}
-""", "Données : OpenSky Network. Calcul : OpenAP et Conklin &amp; de Decker. Méthode : slide 9."))
+""", "Selon le nombre de passagers retenu pour le jet (de 4,7 à 1) : de ×9 à ×32. Données : OpenSky Network. Méthode : slide 9."))
 
-# 2. Vol record
+# 2. Record flight
 slides.append(("Le vol record", f"""
 {strip([("Départ", "EGGW"), ("Arrivée", "WSSL"), ("Avion", "GL7T"), ("Distance", "10 853 km")])}
 {p("Londres-Luton → Singapour, en Bombardier Global 7500, le 23 novembre.", 30)}
@@ -111,9 +115,9 @@ slides.append(("Le vol record", f"""
 {h1("d’empreinte carbone d’un Français moyen, pour chaque passager de ce seul vol.", 52)}
 """, "65,7 t de CO₂ pour l’avion, 2,77 passagers par vol privé en moyenne (T&amp;E). Empreinte d’un Français : 8,2 t CO₂e par an (SDES, 2024)."))
 
-# 3. Vols à vide
+# 3. Empty legs
 squares = "".join(
-    f'<div style="width: 76px; height: 76px; box-sizing: border-box; '
+    '<div style="width: 76px; height: 76px; box-sizing: border-box; '
     + (f"background: {INK};" if k < 6 else f"border: 3px dashed {INK}; background: #FFFFFF;")
     + '"></div>' for k in range(10))
 slides.append(("Vols à vide", f"""
@@ -128,7 +132,7 @@ slides.append(("Vols à vide", f"""
 {p("L’avion part chercher son client ou rentre à sa base. Ce CO₂ fait partie du voyage : nous l’avons réparti sur les passagers transportés, soit 2,77 par vol.", 30)}
 """, "Source : Transport &amp; Environment, « Private jets » (2021, mis à jour en 2024), p. 12, d’après une étude du secteur."))
 
-# 4. Paris -> Londres
+# 4. Paris -> London
 rows = [("Jet privé", 693, True), ("Avion de ligne", 34, False), ("Voiture", 30, False),
         ("Car", 17, False), ("Eurostar", 2, False)]
 bars = []
@@ -149,7 +153,7 @@ slides.append(("Paris-Londres", f"""
 {h1("Près de 350 fois plus en jet qu’en Eurostar, pour 55 min de vol contre 2 h 16 de train.", 44)}
 """, "Voiture : 2,2 personnes à bord, la moyenne des longs trajets (ADEME). Train, car, voiture : chiffres ADEME et Eurostar. Avion et jet : nos calculs sur 217 et 84 vols réels Paris-Londres."))
 
-# 5. Ampleur
+# 5. Scale
 def stat(value, label):
     return (f'<div style="display: flex; flex-direction: column; gap: 12px; padding: 24px; border-top: 3px solid {INK}">'
             f'<span style="font-size: 56px; line-height: 1; font-weight: 900; letter-spacing: -0.03em">{value}</span>'
@@ -166,7 +170,7 @@ slides.append(("L'ampleur", f"""
 </div>
 """, "Chiffre minimum : seuls les départs des 23 aéroports suivis sont comptés, et certains jets masquent leur identité."))
 
-# 6. Pour les réticents
+# 6. For the sceptics: price, duration and CO2 of each mode
 trows = [("Eurostar", "dès 47 €", "2 h 16", "2 kg", False),
          ("Car", "dès 37 €", "8 h 15", "17 kg", False),
          ("Voiture", "≈ 55 €", "≈ 6 h", "30 kg", False),
@@ -191,7 +195,7 @@ slides.append(("Pour les réticents", f"""
 {p("Le train est 17 fois plus sobre que l’avion, pour un prix proche. Le jet émet 350 fois plus que le train, et son prix est souvent réglé par une entreprise, pas par le passager.", 28)}
 """, "* Prix de l’avion entier (jet léger), estimations de courtiers. Voiture : essence et tunnel partagés à 2,2 personnes. Train, car, voiture : remplissage moyen réel. Prix relevés en déc. 2026."))
 
-# 7. Aéroports
+# 7. Airports
 airports = [("Paris-Le Bourget", 317), ("Genève", 248), ("Farnborough", 196), ("Madrid", 191),
             ("Milan-Linate", 180), ("Nice", 176), ("Londres-Luton", 156), ("Amsterdam", 110)]
 arows = "".join(
@@ -209,7 +213,7 @@ slides.append(("Aéroports", f"""
 <div style="display: flex; flex-direction: column; gap: 14px">{arows}</div>
 """, "OpenSky Network, 22 au 28 nov. 2026. Les 8 premiers des 23 aéroports suivis."))
 
-# 8. Vols de ligne courts
+# 8. Short airline flights
 slides.append(("Vols courts", f"""
 <div style="{mono(20)}">Et les vols courts en avion de ligne ?</div>
 <span style="font-size: 220px; line-height: 0.9; font-weight: 900; letter-spacing: -0.05em">0,6 %</span>
@@ -217,7 +221,7 @@ slides.append(("Vols courts", f"""
 {p("Ce sont souvent des correspondances vers le long-courrier. En France, la loi Climat interdit déjà les vols intérieurs quand le train fait le trajet en moins de 2 h 30.", 30, MUTE)}
 """, "Trajets avec train direct de moins de 3 h : durées SNCF Connect, Eurostar, TGV Lyria, Renfe. Loi Climat et résilience, article 145."))
 
-# 9. Méthode
+# 9. Method
 def mrow(label, text):
     return (f'<div style="display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; padding: 18px 0; border-top: 1px solid {LINE}">'
             f'<span style="{mono(19, INK)} font-weight: 600; padding-top: 4px">{label}</span>'
@@ -233,7 +237,7 @@ slides.append(("Méthode", f"""
 </div>
 """, "Code, données et journal de méthode complet : voir le lien en dernière slide."))
 
-# 10. Limites + appel
+# 10. Limits + call to action
 slides.append(("Limites", f"""
 {h1("Ce que ces chiffres ne disent pas", 64)}
 <div style="display: flex; flex-direction: column; gap: 18px">
@@ -251,7 +255,7 @@ files = []
 for i, (title, body, source) in enumerate(slides, 1):
     name = "Main.dc.html" if i == 1 else f"S{i:02d}.dc.html"
     html = page(i, title, body.replace("{{{{accent}}}}", "{{accent}}"), source)
-    with open(os.path.join(P, name), "w", encoding="utf-8") as f:
+    with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
         f.write(html)
     files.append((name, title))
 
@@ -272,6 +276,6 @@ canvas = {
     "notes": {"t": {"x": 0, "y": -300, "text": "Carrousel LinkedIn · 10 slides 1080×1080", "kind": "title1", "maxW": 5720}},
     "designSystems": [],
 }
-with open(os.path.join(P, "canvas.json"), "w", encoding="utf-8") as f:
+with open(os.path.join(OUT, "canvas.json"), "w", encoding="utf-8") as f:
     json.dump(canvas, f, ensure_ascii=False, indent=1)
 print("\n".join(n for n, _ in files))

@@ -1,4 +1,4 @@
-type,modele,sieges,km,ref_kg_km,source
+type,model,seats,km,ref_kg_km,source
 AT76,ATR 72-600,72,556,1.56,"Wikipedia, Fuel economy in aircraft, Example values (releve 2026-12-01)"
 DH8D,Bombardier Dash 8 Q400,78,556,2.16,"Wikipedia, Fuel economy in aircraft, Example values (releve 2026-12-01)"
 BCS1,Airbus A220 100,115,1111,2.85,"Wikipedia, Fuel economy in aircraft, Example values (releve 2026-12-01)"

@@ -4,7 +4,7 @@ EARTH_RADIUS_KM = 6371.0088
 
 
 def haversine_km(lat1, lon1, lat2, lon2):
-    """Distance orthodromique en km (accepte scalaires ou tableaux numpy/pandas)."""
+    """Great-circle distance in km (scalars or numpy/pandas arrays)."""
     lat1, lon1, lat2, lon2 = map(np.radians, (lat1, lon1, lat2, lon2))
     a = (
         np.sin((lat2 - lat1) / 2) ** 2

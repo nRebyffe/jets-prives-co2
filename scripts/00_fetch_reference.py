@@ -1,21 +1,19 @@
-"""Télécharge les données de référence (à lancer une fois, depuis ta machine).
+"""Download the reference data (run once).
 
-- OurAirports : coordonnées des aéroports (domaine public).
-- OpenSky aircraft database : icao24 -> type d'avion, immatriculation, opérateur.
-  On prend l'instantané mensuel le plus récent ("aircraft-database-complete-AAAA-MM"),
-  bien plus complet que l'ancien aircraftDatabase.csv figé en avril 2024
-  (test sur LFPO+LFPB le 2026-11-28 : type connu pour 88 % des vols contre 63 %).
-  Liste des instantanés : https://s3.opensky-network.org/data-samples?prefix=metadata/
+- OurAirports: airport coordinates (public domain).
+- OpenSky aircraft database: icao24 -> aircraft type, registration, operator.
+  Uses the latest monthly snapshot ("aircraft-database-complete-YYYY-MM"), far
+  more complete than the old aircraftDatabase.csv frozen in April 2024 (test on
+  LFPO+LFPB, 2026-11-28: type known for 88 % of flights instead of 63 %).
+  Snapshot list: https://s3.opensky-network.org/data-samples?prefix=metadata/
 
-Les URL ci-dessous sont à vérifier si un téléchargement échoue (les jeux de
-données peuvent être déplacés), et AIRCRAFT_DB_MONTH à mettre à jour quand
-OpenSky publie un instantané plus récent.
+If a download fails, check the URLs below (datasets may move), and bump
+AIRCRAFT_DB_MONTH when OpenSky publishes a newer snapshot.
 """
 import sys
 
 import pandas as pd
 import requests
-
 from _common import base_parser, config
 
 AIRCRAFT_DB_MONTH = "2025-08"
@@ -36,11 +34,11 @@ def download(url, dest):
 
 
 def normalize_aircraft_db(src, dest):
-    """Instantané OpenSky (apostrophes, colonnes camelCase) -> CSV standard, colonnes en minuscules."""
+    """OpenSky snapshot (single quotes, camelCase columns) -> standard CSV, lower-case columns."""
     df = pd.read_csv(src, dtype=str, quotechar="'", low_memory=False)
     df.columns = [c.lower() for c in df.columns]
     df["icao24"] = df["icao24"].str.lower()
-    if "timestamp" in df.columns:  # un avion = sa ligne la plus récente
+    if "timestamp" in df.columns:  # one aircraft = its latest row
         df = df.sort_values("timestamp")
     df = df.drop_duplicates("icao24", keep="last")
     df.to_csv(dest, index=False)
@@ -60,11 +58,11 @@ if __name__ == "__main__":
                 download(url, tmp)
                 n = normalize_aircraft_db(tmp, dest)
                 tmp.unlink()
-                print(f"   OK ({n} avions, {dest.stat().st_size / 1e6:.1f} Mo)")
+                print(f"   OK ({n} aircraft, {dest.stat().st_size / 1e6:.1f} MB)")
             else:
                 download(url, dest)
-                print(f"   OK ({dest.stat().st_size / 1e6:.1f} Mo)")
+                print(f"   OK ({dest.stat().st_size / 1e6:.1f} MB)")
         except Exception as e:  # noqa: BLE001
             ok = False
-            print(f"   ÉCHEC : {e}\n   Télécharge-le à la main et place-le dans {dest}")
+            print(f"   FAILED: {e}\n   Download it manually and save it as {dest}")
     sys.exit(0 if ok else 1)

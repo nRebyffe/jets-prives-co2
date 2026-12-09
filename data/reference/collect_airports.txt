@@ -1,5 +1,5 @@
-# Aéroports dont on collecte les départs (code OACI). Une ligne = un aéroport.
-# Gros hubs commerciaux
+# Airports whose departures are collected (ICAO code). One line = one airport.
+# Main commercial airports
 LFPG   # Paris CDG
 LFPO   # Paris Orly
 LFLL   # Lyon
@@ -11,16 +11,16 @@ LFRS   # Nantes
 LFRN   # Rennes
 LFQQ   # Lille
 LFST   # Strasbourg
-EBBR   # Bruxelles
-EGLL   # Londres Heathrow
+EBBR   # Brussels
+EGLL   # London Heathrow
 EHAM   # Amsterdam
 LEMD   # Madrid
-LEBL   # Barcelone
+LEBL   # Barcelona
 LIML   # Milan Linate
 LIRF   # Rome Fiumicino
-LSGG   # Genève
-# Aviation d'affaires (jets privés)
+LSGG   # Geneva
+# Business aviation (private jets)
 LFPB   # Paris Le Bourget
 LFMD   # Cannes Mandelieu
 EGLF   # Farnborough
-EGGW   # Londres Luton
+EGGW   # London Luton

@@ -1,7 +1,7 @@
-"""Client minimal pour l'API REST OpenSky (authentification OAuth2).
+"""Minimal client for the OpenSky REST API (OAuth2 client credentials).
 
-Identifiants : variables d'environnement OPENSKY_CLIENT_ID / OPENSKY_CLIENT_SECRET
-(créées dans ton compte OpenSky). Ne jamais les écrire dans le code ni les commit.
+Credentials: environment variables OPENSKY_CLIENT_ID / OPENSKY_CLIENT_SECRET
+(created in your OpenSky account). Never write them in the code or commit them.
 """
 import os
 import time
@@ -21,7 +21,7 @@ class OpenSky:
         self.client_secret = client_secret or os.environ.get("OPENSKY_CLIENT_SECRET")
         if not (self.client_id and self.client_secret):
             raise SystemExit(
-                "Définis OPENSKY_CLIENT_ID et OPENSKY_CLIENT_SECRET (voir README)."
+                "Set OPENSKY_CLIENT_ID and OPENSKY_CLIENT_SECRET (see README)."
             )
         self._token, self._expires = None, 0.0
 
@@ -38,11 +38,11 @@ class OpenSky:
             )
             r.raise_for_status()
             self._token = r.json()["access_token"]
-            self._expires = time.time() + 25 * 60  # le token expire à 30 min
+            self._expires = time.time() + 25 * 60  # the token expires after 30 min
         return {"Authorization": f"Bearer {self._token}"}
 
     def departures(self, airport: str, begin: int, end: int, retries: int = 4):
-        """Départs d'un aéroport (ICAO) entre deux timestamps UNIX (max 2 jours)."""
+        """Departures from an airport (ICAO) between two UNIX timestamps (max 2 days)."""
         for attempt in range(retries):
             r = requests.get(
                 f"{API}/flights/departure",
@@ -50,20 +50,20 @@ class OpenSky:
                 headers=self._auth(),
                 timeout=60,
             )
-            if r.status_code == 404:  # aucun vol
+            if r.status_code == 404:  # no flight
                 return []
-            if r.status_code == 401:  # token expiré
+            if r.status_code == 401:  # expired token
                 self._token = None
                 continue
-            if r.status_code == 429:  # crédits épuisés
+            if r.status_code == 429:  # out of credits
                 wait = int(r.headers.get("X-Rate-Limit-Retry-After-Seconds", "0"))
                 raise SystemExit(
-                    f"Crédits OpenSky épuisés. Réessaie dans ~{wait // 3600} h "
-                    f"({wait} s). Les fichiers déjà collectés sont conservés."
+                    f"OpenSky credits exhausted. Retry in ~{wait // 3600} h "
+                    f"({wait} s). Files already collected are kept."
                 )
             if r.status_code >= 500:
                 time.sleep(5 * (attempt + 1))
                 continue
             r.raise_for_status()
             return r.json()
-        raise RuntimeError(f"Échec de la requête pour {airport}")
+        raise RuntimeError(f"Request failed for {airport}")

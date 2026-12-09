@@ -1,16 +1,15 @@
-"""Génère des données SYNTHÉTIQUES pour tester le pipeline sans accès à OpenSky.
+"""Generate SYNTHETIC data to test the pipeline without OpenSky access.
 
-⚠ Ces vols sont inventés : ne jamais publier les chiffres issus de data/demo.
+Warning: these flights are made up. Never publish figures computed from data/demo.
 """
 import json
 import random
 from datetime import datetime, timezone
 
 import pandas as pd
-
 from _common import base_parser
 
-AIRPORTS = {  # coordonnées approximatives
+AIRPORTS = {  # approximate coordinates
     "LFPG": (49.0097, 2.5479), "LFPO": (48.7233, 2.3794), "LFLL": (45.7256, 5.0811),
     "LFBD": (44.8283, -0.7156), "LFML": (43.4393, 5.2214), "LFQQ": (50.5619, 3.0894),
     "LFST": (48.5383, 7.6282), "LFRS": (47.1532, -1.6107), "LFMN": (43.6584, 7.2159),
@@ -49,7 +48,8 @@ if __name__ == "__main__":
         hexid = f"{0x300000 + i:06x}"
         if jet:
             typ = random.choice(JETS)
-            cs = random.choice(["FHABC", "GXYZA", "EJA" + str(random.randint(100, 999)), f"N{random.randint(100, 999)}AB"])
+            cs = random.choice(["FHABC", "GXYZA", f"EJA{random.randint(100, 999)}",
+                                f"N{random.randint(100, 999)}AB"])
         else:
             typ, op = random.choice(COMMERCIAL)
             cs = f"{op}{random.randint(1, 9999)}"
@@ -62,4 +62,4 @@ if __name__ == "__main__":
         d / "reference" / "aircraft_db.csv", index=False)
     for icao, fl in flights.items():
         (d / "raw" / "departures" / f"{icao}_2026-11-20.json").write_text(json.dumps(fl))
-    print(f"{sum(map(len, flights.values()))} vols synthétiques écrits dans {d}")
+    print(f"{sum(map(len, flights.values()))} synthetic flights written to {d}")

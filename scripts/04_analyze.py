@@ -1,18 +1,21 @@
-"""Produit les deux analyses "grand public" + les chiffres-clés.
+"""Produce the two public-facing analyses and the key figures.
 
-1. Vols évitables en train (paires d'aéroports avec alternative <= TRAIN_MAX_HOURS).
-2. Jets privés vs vols commerciaux : CO2 par passager, en "jours d'un Français moyen".
+1. Flights replaceable by train (airport pairs with a train <= TRAIN_MAX_HOURS).
+2. Private jets vs airliners: CO2 per passenger, in days of an average French
+   person's footprint, for the three passenger scenarios.
 
-Sorties dans <data-dir>/outputs/ : CSV pour le dashboard + headlines.md + summary.json.
+Outputs in <data-dir>/outputs/: CSV files, headlines.md and summary.json.
 """
 import json
 
 import pandas as pd
-
 from _common import base_parser, ref_file
+
 from ecoflights import config
+from ecoflights.config import SCENARIOS
 
 BANDS = [(0, 500, "< 500 km"), (500, 1500, "500-1500 km"), (1500, 1e9, "> 1500 km")]
+CMP_RANGE_KM = (300, 1500)  # distance range of the private jet / airliner comparison
 
 
 def band(d):
@@ -21,20 +24,25 @@ def band(d):
             return name
 
 
+def median_per_pax(df, category, scenario, lo, hi):
+    sel = df[(df.category == category) & df.dist_gc_km.between(lo, hi)]
+    return sel[f"co2_kg_per_pax_{scenario}"].median()
+
+
 if __name__ == "__main__":
     args = base_parser(__doc__).parse_args()
     df = pd.read_csv(args.data_dir / "processed" / "flights_co2.csv")
     df = df.dropna(subset=["co2_kg"])
     out = args.data_dir / "outputs"
     out.mkdir(parents=True, exist_ok=True)
-    day_t = config.FR_FOOTPRINT_T_PER_YEAR * 1000 / 365  # kg CO2e par jour, Français moyen
+    kg_per_day = config.FR_FOOTPRINT_T_PER_YEAR * 1000 / 365  # average French person
     n_days = df["date"].nunique()
-    # Couverture réelle : fichiers aéroport-jour collectés (un jour peut être partiel)
+    # Actual coverage: airport-day files collected (a day can be partial)
     raw = sorted((args.data_dir / "raw" / "departures").glob("*.json"))
     n_files = len(raw)
     n_airports = len({f.stem.split("_")[0] for f in raw})
 
-    # ---- 1. Vols évitables en train ---------------------------------------
+    # ---- 1. Flights replaceable by train ------------------------------------
     tr = pd.read_csv(ref_file(args.data_dir, "train_alternatives.csv"))
     tr = tr[tr["train_hours"] <= config.TRAIN_MAX_HOURS]
     pairs = {frozenset((a, b)): (ca, cb, h) for a, b, ca, cb, h in
@@ -47,100 +55,113 @@ if __name__ == "__main__":
     av_c = av[av["category"] == "commercial"]
     by_route = (
         av_c.groupby(["city_a", "city_b", "train_hours"])
-        .agg(vols=("co2_kg", "size"), co2_total_t=("co2_kg", lambda s: s.sum() / 1000),
-             co2_par_passager_kg=("co2_kg_per_pax_central", "mean"))
+        .agg(flights=("co2_kg", "size"), co2_total_t=("co2_kg", lambda s: s.sum() / 1000),
+             co2_per_pax_kg=("co2_kg_per_pax_central", "mean"))
         .reset_index().sort_values("co2_total_t", ascending=False)
     )
     by_route.to_csv(out / "avoidable_by_train.csv", index=False)
     av_c.drop(columns="pair").to_csv(out / "avoidable_flights.csv", index=False)
     co2_av_t = av_c["co2_kg"].sum() / 1000
-    av_j = av[av["category"] == "jet_prive"]  # jets privés sur un trajet faisable en train
+    av_j = av[av["category"] == "private_jet"]  # private jets on a train-feasible route
     av_j.drop(columns="pair").to_csv(out / "avoidable_private_jets.csv", index=False)
     co2_all_c_t = df[df["category"] == "commercial"]["co2_kg"].sum() / 1000
 
-    # ---- 2. Jets privés vs commerciaux --------------------------------------
-    df["tranche"] = df["dist_gc_km"].map(band)
+    # ---- 2. Private jets vs airliners ----------------------------------------
+    df["band"] = df["dist_gc_km"].map(band)
     cmp_ = (
-        df[df["category"].isin(["commercial", "jet_prive"])].groupby(["category", "tranche"])
-        .agg(vols=("co2_kg", "size"),
-             co2_pax_bas_kg=("co2_kg_per_pax_bas_impact", "mean"),
-             co2_pax_central_kg=("co2_kg_per_pax_central", "mean"),
-             co2_pax_haut_kg=("co2_kg_per_pax_haut_impact", "mean"))
+        df[df["category"].isin(["commercial", "private_jet"])].groupby(["category", "band"])
+        .agg(flights=("co2_kg", "size"),
+             **{f"co2_pax_{s}_kg": (f"co2_kg_per_pax_{s}", "mean") for s in SCENARIOS})
         .reset_index()
     )
     cmp_.to_csv(out / "private_vs_commercial.csv", index=False)
 
-    jets = df[df["category"] == "jet_prive"].copy()
-    jets["jours_francais_moyen"] = jets["co2_kg_per_pax_central"] / day_t
+    jets = df[df["category"] == "private_jet"].copy()
+    jets["days_of_french_footprint"] = jets["co2_kg_per_pax_central"] / kg_per_day
     jets_top = jets.sort_values("co2_kg_per_pax_central", ascending=False).head(25)
     jets_top[["date", "typecode", "dep", "arr", "dist_gc_km", "co2_kg",
-              "co2_kg_per_pax_central", "jours_francais_moyen", "fuel_method"]].to_csv(
+              "co2_kg_per_pax_central", "days_of_french_footprint", "fuel_method"]].to_csv(
         out / "private_top_flights.csv", index=False)
     short = jets[jets["dist_gc_km"] < 300]
 
-    # ---- Chiffres-clés ----------------------------------------------------------
-    med = lambda c, lo, hi: df[(df.category == c) & (df.dist_gc_km.between(lo, hi))][
-        "co2_kg_per_pax_central"].median()
-    p_med, c_med = med("jet_prive", 300, 1500), med("commercial", 300, 1500)
-    summary = {
-        "jours_couverts": int(n_days),
-        "periode": [str(df["date"].min()), str(df["date"].max())],
-        "fichiers_aeroport_jour": n_files,
-        "aeroports": n_airports,
-        "vols_analyses": int(len(df)),
-        "commercial": {"vols": int((df.category == "commercial").sum()),
-                       "co2_total_t": round(co2_all_c_t, 1)},
-        "vols_evitables_train": {"vols": int(len(av_c)), "co2_t": round(co2_av_t, 1),
-                                 "part_du_co2_commercial": round(co2_av_t / co2_all_c_t, 4) if co2_all_c_t else None,
-                                 "seuil_train_heures": config.TRAIN_MAX_HOURS},
-        "cargo": {"vols": int((df.category == "cargo").sum()),
-                  "co2_total_t": round(df.loc[df.category == "cargo", "co2_kg"].sum() / 1000, 1)},
-        "jets_prives_evitables_train": {"vols": int(len(av_j)),
-                                        "co2_t": round(av_j["co2_kg"].sum() / 1000, 1)},
-        "jets_prives": {"vols": int(len(jets)), "co2_total_t": round(jets["co2_kg"].sum() / 1000, 1),
-                        "vols_moins_de_300km": int(len(short)),
-                        "co2_pax_median_300_1500km_kg": round(p_med, 0) if pd.notna(p_med) else None,
-                        "commercial_co2_pax_median_300_1500km_kg": round(c_med, 0) if pd.notna(c_med) else None,
-                        "ratio_median": round(p_med / c_med, 1) if pd.notna(p_med) and c_med else None},
-        "hypotheses": {"pax_jet_prive_central": config.PAX_PRIVATE["central"],
-                       "taux_remplissage_central": config.LOAD_FACTOR["central"],
-                       "extension_route": config.ROUTE_EXTENSION,
-                       "empreinte_francais_t_an": config.FR_FOOTPRINT_T_PER_YEAR},
-        "part_co2_estimee_par_table": round(
-            df.loc[df.fuel_method == "table_estimation", "co2_kg"].sum() / df["co2_kg"].sum(), 3),
-    }
-    (out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
+    # Ratio per scenario: both sides use the same scenario (low: 4.7 passengers per
+    # jet and 90 % load factor; high: 1 passenger and 70 %).
+    ratios = {}
+    for s in SCENARIOS:
+        p = median_per_pax(df, "private_jet", s, *CMP_RANGE_KM)
+        c = median_per_pax(df, "commercial", s, *CMP_RANGE_KM)
+        ratios[s] = {"private_jet_kg": round(p), "commercial_kg": round(c),
+                     "ratio": round(p / c, 1)} if pd.notna(p) and pd.notna(c) and c else None
+    p_med = ratios["central"]["private_jet_kg"] if ratios["central"] else None
+    c_med = ratios["central"]["commercial_kg"] if ratios["central"] else None
 
-    ex = jets_top.iloc[0] if len(jets_top) else None
-    lines = ["# Chiffres-clés (échantillon collecté, pas l'ensemble du trafic)\n"]
-    lines.append(f"- Période : du {df['date'].min()} au {df['date'].max()} ; {n_airports} aéroports, "
-                 f"{n_files} fichiers aéroport-jour sur {n_airports * n_days} possibles ; "
-                 f"{len(df)} vols analysés.")
-    lines.append(f"- **Vols évitables en train** (alternative <= {config.TRAIN_MAX_HOURS:g} h) : "
-                 f"{len(av_c)} vols, **{co2_av_t:,.0f} t de CO2**"
-                 + (f" ({co2_av_t / co2_all_c_t:.1%} du CO2 des vols commerciaux collectés)." if co2_all_c_t else "."))
+    # ---- Key figures ----------------------------------------------------------
+    summary = {
+        "days_covered": int(n_days),
+        "period": [str(df["date"].min()), str(df["date"].max())],
+        "airport_day_files": n_files,
+        "airports": n_airports,
+        "flights_analysed": int(len(df)),
+        "commercial": {"flights": int((df.category == "commercial").sum()),
+                       "co2_total_t": round(co2_all_c_t, 1)},
+        "replaceable_by_train": {
+            "flights": int(len(av_c)), "co2_t": round(co2_av_t, 1),
+            "share_of_commercial_co2": round(co2_av_t / co2_all_c_t, 4) if co2_all_c_t else None,
+            "train_max_hours": config.TRAIN_MAX_HOURS},
+        "cargo": {"flights": int((df.category == "cargo").sum()),
+                  "co2_total_t": round(df.loc[df.category == "cargo", "co2_kg"].sum() / 1000, 1)},
+        "private_jets_on_train_routes": {"flights": int(len(av_j)),
+                                         "co2_t": round(av_j["co2_kg"].sum() / 1000, 1)},
+        "private_jets": {"flights": int(len(jets)),
+                         "co2_total_t": round(jets["co2_kg"].sum() / 1000, 1),
+                         "flights_under_300km": int(len(short))},
+        "private_vs_commercial_median_per_pax": {
+            "distance_km": list(CMP_RANGE_KM), **ratios},
+        "assumptions": {"private_jet_pax": config.PAX_PRIVATE,
+                        "load_factor": config.LOAD_FACTOR,
+                        "route_extension": config.ROUTE_EXTENSION,
+                        "french_footprint_t_per_year": config.FR_FOOTPRINT_T_PER_YEAR},
+        "share_of_co2_from_bizjet_table": round(
+            df.loc[df.fuel_method == "bizjet_table", "co2_kg"].sum() / df["co2_kg"].sum(), 3),
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False),
+                                      encoding="utf-8")
+
+    top = jets_top.iloc[0] if len(jets_top) else None
+    lo_km, hi_km = CMP_RANGE_KM
+    lines = ["# Key figures (collected sample, not all traffic)\n"]
+    lines.append(f"- Period: {df['date'].min()} to {df['date'].max()}; {n_airports} airports, "
+                 f"{n_files} airport-day files out of {n_airports * n_days}; "
+                 f"{len(df)} flights analysed.")
+    lines.append(f"- **Flights replaceable by train** (train <= {config.TRAIN_MAX_HOURS:g} h): "
+                 f"{len(av_c)} flights, **{co2_av_t:,.0f} t of CO2**"
+                 + (f" ({co2_av_t / co2_all_c_t:.1%} of commercial CO2)." if co2_all_c_t else "."))
     if len(av_j):
-        lines.append(f"- **Jets privés sur un trajet faisable en train** (<= {config.TRAIN_MAX_HOURS:g} h) : "
-                     f"{len(av_j)} vols, {av_j['co2_kg'].sum() / 1000:,.0f} t de CO2, soit "
-                     f"{av_j['co2_kg_per_pax_central'].median():,.0f} kg par passager (médiane, "
-                     f"{config.PAX_PRIVATE['central']} passagers).")
-    if pd.notna(p_med) and pd.notna(c_med) and c_med:
-        lines.append(f"- **Jet privé vs avion de ligne** (300-1500 km, scénario central : "
-                     f"{config.PAX_PRIVATE['central']} passagers / taux de remplissage "
-                     f"{config.LOAD_FACTOR['central']:.0%}) : {p_med:,.0f} kg de CO2 par passager "
-                     f"contre {c_med:,.0f} kg, soit **x{p_med / c_med:.0f}** (médianes).")
-    if ex is not None:
-        lines.append(f"- Vol le plus émetteur par passager : {ex.dep}->{ex.arr} ({ex.typecode}, "
-                     f"{ex.dist_gc_km:.0f} km), **{ex.jours_francais_moyen:.1f} jours** "
-                     f"de l'empreinte moyenne d'un Français, par passager (scénario central).")
+        lines.append(f"- **Private jets on a train-feasible route** (<= {config.TRAIN_MAX_HOURS:g} h): "
+                     f"{len(av_j)} flights, {av_j['co2_kg'].sum() / 1000:,.0f} t of CO2, "
+                     f"{av_j['co2_kg_per_pax_central'].median():,.0f} kg per passenger (median, "
+                     f"{config.PAX_PRIVATE['central']} passengers).")
+    if p_med and c_med:
+        lines.append(f"- **Private jet vs airliner** ({lo_km}-{hi_km} km, central scenario: "
+                     f"{config.PAX_PRIVATE['central']} passengers / "
+                     f"{config.LOAD_FACTOR['central']:.0%} load factor): {p_med:,.0f} kg of CO2 "
+                     f"per passenger vs {c_med:,.0f} kg, **x{p_med / c_med:.0f}** (medians).")
+        if ratios["low"] and ratios["high"]:
+            lines.append(f"  - Range across scenarios: x{ratios['low']['ratio']:.0f} "
+                         f"({config.PAX_PRIVATE['low']} passengers per jet) to "
+                         f"x{ratios['high']['ratio']:.0f} ({config.PAX_PRIVATE['high']} passenger).")
+    if top is not None:
+        lines.append(f"- Highest CO2 per passenger: {top.dep}->{top.arr} ({top.typecode}, "
+                     f"{top.dist_gc_km:.0f} km), **{top.days_of_french_footprint:.1f} days** "
+                     f"of an average French person's footprint, per passenger (central scenario).")
     if len(short):
-        lines.append(f"- {len(short)} vols de jets privés de moins de 300 km.")
+        lines.append(f"- {len(short)} private jet flights under 300 km.")
     cargo = df[df["category"] == "cargo"]
     if len(cargo):
-        lines.append(f"- Cargo (catégorie à part, sans passagers) : {len(cargo)} vols, "
-                     f"{cargo['co2_kg'].sum() / 1000:,.0f} t de CO2.")
-    lines.append("\n_Limites : CO2 direct uniquement ; passagers et taux de remplissage = hypothèses ; "
-                 "jets absents d'OpenAP = débits moyens Conklin & de Decker ; "
-                 "couverture ADS-B et aéroports collectés partielle._")
-    (out / "headlines.md").write_text("\n".join(lines))
+        lines.append(f"- Cargo (separate category, no passengers): {len(cargo)} flights, "
+                     f"{cargo['co2_kg'].sum() / 1000:,.0f} t of CO2.")
+    lines.append("\n_Limits: direct CO2 only; passengers and load factors are assumptions; "
+                 "jets missing from OpenAP use Conklin & de Decker average fuel flows; "
+                 "partial ADS-B and airport coverage._")
+    (out / "headlines.md").write_text("\n".join(lines), encoding="utf-8")
     print("\n".join(lines))

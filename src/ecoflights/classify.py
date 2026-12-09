@@ -1,29 +1,29 @@
-"""Classement d'un vol : commercial / jet privé (aviation d'affaires) / cargo / autre.
+"""Flight category: commercial / private_jet (business aviation) / cargo / state / other.
 
-Règles, dans l'ordre :
-0. Indicatif d'un opérateur d'État ou militaire -> etat (exclu des totaux : ni
-   aviation d'affaires, ni ligne ; ex. TBM de l'Armée de l'air "CTM").
-1. Avion de ligne en version affaires (ACJ, BBJ, A318 Elite : champ "model" de la
-   base avions) -> jet_prive.
-1 bis. Type d'avion d'affaires              -> jet_prive (le TYPE prime sur l'indicatif :
-   NetJets, VistaJet... utilisent des indicatifs "style compagnie").
-2. Indicatif d'un opérateur d'aviation d'affaires + type connu -> jet_prive
-   (ex. CRJ2 de VistaJet = Challenger 850).
-3. Type connu + (modèle "cargo" dans la base avions OU indicatif d'un transporteur
-   de fret) -> cargo. Compté à part : CO2 calculé, mais pas de passagers, et exclu
-   des comparaisons par passager et des vols évitables en train.
-4. Type d'AVION DE LIGNE connu + indicatif de compagnie -> commercial.
-5. Tout le reste (type inconnu, avion léger, hélicoptère...) -> autre (exclu des totaux).
+Rules, in order:
+0. Callsign of a state or military operator -> state (excluded: neither business
+   aviation nor airline; e.g. French Air Force TBM, callsign "CTM").
+1. Airliner in a business configuration (ACJ, BBJ, A318 Elite: "model" field of
+   the aircraft database) -> private_jet.
+2. Business aircraft type -> private_jet. The TYPE wins over the callsign:
+   NetJets, VistaJet... use airline-style callsigns.
+3. Callsign of a business aviation operator + known type -> private_jet
+   (e.g. a VistaJet CRJ2 is a Challenger 850).
+4. Known type + (freighter "model" in the aircraft database OR cargo carrier
+   callsign) -> cargo. Counted separately: CO2 is computed but there are no
+   passengers, so cargo is left out of per-passenger and train comparisons.
+5. Known AIRLINER type + airline callsign -> commercial.
+6. Everything else (unknown type, light aircraft, helicopter...) -> other (excluded).
 
-Un type inconnu n'est jamais classé "commercial" par défaut : cela gonflerait la
-catégorie avec des jets mal codés (ex. "G650" au lieu de "GLF6").
+An unknown type is never "commercial" by default: that would inflate the category
+with miscoded jets (e.g. "G650" instead of "GLF6").
 """
 import re
 
 import pandas as pd
 
-# Codes non officiels de la base avions OpenSky -> code OACI.
-# Attention aux collisions : "G200" y désigne un Giles G-200 (voltige), pas un Gulfstream.
+# Unofficial codes of the OpenSky aircraft database -> ICAO type designator.
+# Beware of collisions: "G200" is a Giles G-200 (aerobatic), not a Gulfstream.
 TYPE_ALIASES = {
     "G650": "GLF6", "G650ER": "GLF6",
     "G550": "GLF5",
@@ -36,13 +36,13 @@ TYPE_ALIASES = {
     "F9EX": "F900", "F9LX": "F900", "F9DX": "F900",
     "F5EX": "FA50",
     "FALCON 8X": "FA8X",
-    "GL6T": "GLEX",  # Global 6000 : code OACI officiel GLEX
-    "680A CITATION LATITUDE": "C68A",  # modèle saisi à la place du code
-    "AT73": "AT72",  # ATR 72-200 (code non officiel)
+    "GL6T": "GLEX",  # Global 6000: official ICAO code GLEX
+    "680A CITATION LATITUDE": "C68A",  # model name entered instead of the code
+    "AT73": "AT72",  # ATR 72-200 (unofficial code)
 }
 
-# Codes OACI de types courants en aviation d'affaires (liste non exhaustive,
-# à compléter au fil des "autre" rencontrés dans les données).
+# ICAO designators of common business aircraft (not exhaustive: extend it with
+# the "other" types found in the data).
 BIZJET_TYPES = {
     # Cessna Citation
     "C25A", "C25B", "C25C", "C25M", "C500", "C501", "C510", "C525", "C550",
@@ -57,13 +57,13 @@ BIZJET_TYPES = {
     "LJ24", "LJ25", "LJ31", "LJ35", "LJ40", "LJ45", "LJ55", "LJ60", "LJ70", "LJ75",
     # Dassault Falcon
     "FA10", "FA20", "FA50", "FA5X", "FA6X", "FA7X", "FA8X", "F900", "F2TH", "F2TS",
-    # Autres jets d'affaires
+    # Other business jets
     "H25B", "HA4T", "PRM1", "BE40", "PC24", "SF50", "HDJT",
-    # Turbopropulseurs d'affaires (comptés avec les jets privés)
+    # Business turboprops (counted as private jets)
     "PC12", "TBM7", "TBM8", "TBM9", "P180",
 }
 
-# Avions de ligne : seuls ces types peuvent être classés "commercial".
+# Airliners: only these types can be classified "commercial".
 AIRLINER_TYPES = {
     # Airbus
     "A318", "A319", "A320", "A321", "A19N", "A20N", "A21N",
@@ -73,42 +73,41 @@ AIRLINER_TYPES = {
     "B712", "B733", "B734", "B735", "B736", "B737", "B738", "B739",
     "B37M", "B38M", "B39M", "B3XM", "B744", "B748", "B752", "B753",
     "B762", "B763", "B764", "B772", "B773", "B77L", "B77W", "B788", "B789", "B78X",
-    # Régionaux
+    # Regional
     "E135", "E145", "E170", "E75S", "E75L", "E190", "E195", "E290", "E295",
     "CRJ1", "CRJ2", "CRJ7", "CRJ9", "CRJX", "RJ85", "RJ1H", "F70", "F100", "SU95",
     "AT43", "AT45", "AT72", "AT75", "AT76", "DH8A", "DH8B", "DH8C", "DH8D", "SB20",
-    "B190",  # Beech 1900D, 19 sièges : avion de ligne régional (Twin Jet...)
+    "B190",  # Beech 1900D, 19 seats: regional airliner (Twin Jet...)
     "MD11",
 }
 
-# Opérateurs d'aviation d'affaires à indicatif "style compagnie" (préfixe OACI).
-# À compléter au fil des données.
+# Business aviation operators with airline-style callsigns (ICAO prefix).
 BUSINESS_OPERATORS = {
     "VJT",  # VistaJet
     "NJE",  # NetJets Europe
     "EJA",  # NetJets (Executive Jet Aviation)
 }
 
-# Opérateurs d'État / forces armées (préfixe OACI) : vols exclus de l'analyse.
+# State operators / armed forces (ICAO prefix): flights excluded from the analysis.
 STATE_OPERATORS = {
-    "CTM",  # Armée de l'air et de l'espace (COTAM)
-    "FAF",  # Armée de l'air (France)
-    "FMY",  # Armée de terre (France)
-    "FNY",  # Marine nationale
+    "CTM",  # French Air and Space Force (COTAM)
+    "FAF",  # French Air Force
+    "FMY",  # French Army
+    "FNY",  # French Navy
     "GAF",  # Luftwaffe
-    "BAF",  # Composante air belge
-    "IAM",  # Aeronautica Militare (Italie)
-    "AME",  # Ejército del Aire (Espagne)
+    "BAF",  # Belgian Air Component
+    "IAM",  # Italian Air Force
+    "AME",  # Spanish Air Force
     "RRR",  # Royal Air Force
-    "NAF",  # Armée de l'air néerlandaise
-    "SUI",  # Forces aériennes suisses
-    "HUF",  # Armée de l'air hongroise
-    "CFC",  # Forces canadiennes
-    "CEF",  # Armée de l'air tchèque
-    "SSG",  # Service aérien du gouvernement slovaque
+    "NAF",  # Royal Netherlands Air Force
+    "SUI",  # Swiss Air Force
+    "HUF",  # Hungarian Air Force
+    "CFC",  # Canadian Forces
+    "CEF",  # Czech Air Force
+    "SSG",  # Slovak Government Flying Service
 }
 
-# Avions de ligne aménagés en jets d'affaires (champ "model" de la base avions).
+# Airliners fitted as business jets ("model" field of the aircraft database).
 BUSINESS_MODEL = re.compile(r"\bACJ|\bBBJ|ELITE|CORPORATE")
 
 
@@ -117,11 +116,11 @@ def is_business_model(model: str | None) -> bool:
         return False
     return bool(BUSINESS_MODEL.search(model.upper()))
 
-# Indicatif de compagnie : 3 lettres OACI + chiffres (ex. AFR1234, EZY12AB).
+# Airline callsign: 3-letter ICAO prefix + digits (e.g. AFR1234, EZY12AB).
 AIRLINE_CALLSIGN = re.compile(r"^[A-Z]{3}[0-9]{1,4}[A-Z]{0,2}$")
 
-# Transporteurs de fret (préfixe OACI). Les compagnies mixtes (Qatar, Turkish...)
-# sont repérées par le modèle de l'avion, pas par l'indicatif.
+# Cargo carriers (ICAO prefix). Mixed airlines (Qatar, Turkish...) are detected
+# through the aircraft model, not the callsign.
 CARGO_OPERATORS = {
     "FDX",  # FedEx
     "UPS",  # UPS
@@ -143,7 +142,7 @@ CARGO_OPERATORS = {
     "MPH",  # Martinair (cargo)
 }
 
-# Modèle "cargo" dans la base avions OpenSky : 777F, 767-3S2F, A300B4-622R(F),
+# Freighter models in the OpenSky aircraft database: 777F, 767-3S2F, A300B4-622R(F),
 # 737-86N(BCF), A330-343(P2F), 767-375ER(BDSF)...
 FREIGHTER_MODEL = re.compile(
     r"\dF\b|-F\b|\(F\)|FREIGHTER|\bBCF\b|\bBDSF\b|\bP2F\b|\bPCF\b|\bSF\)"
@@ -151,13 +150,13 @@ FREIGHTER_MODEL = re.compile(
 
 
 def is_freighter_model(model: str | None) -> bool:
-    if not isinstance(model, str):  # None ou NaN (pandas)
+    if not isinstance(model, str):  # None or NaN (pandas)
         return False
     return bool(FREIGHTER_MODEL.search(model.upper()))
 
 
 def normalize_typecode(typecode: str | None) -> str:
-    """Code OACI en majuscules, après correction des codes non officiels."""
+    """Upper-case ICAO designator, after fixing unofficial codes."""
     t = (typecode or "").strip().upper()
     return TYPE_ALIASES.get(t, t)
 
@@ -166,18 +165,18 @@ def classify(typecode: str | None, callsign: str | None, model: str | None = Non
     t = normalize_typecode(typecode)
     c = (callsign or "").strip().upper()
     if c[:3] in STATE_OPERATORS:
-        return "etat"
+        return "state"
     if t and is_business_model(model):
-        return "jet_prive"
+        return "private_jet"
     if t in BIZJET_TYPES:
-        return "jet_prive"
+        return "private_jet"
     if t and c[:3] in BUSINESS_OPERATORS:
-        return "jet_prive"
+        return "private_jet"
     if t and (c[:3] in CARGO_OPERATORS or is_freighter_model(model)):
         return "cargo"
     if t in AIRLINER_TYPES and AIRLINE_CALLSIGN.match(c):
         return "commercial"
-    return "autre"
+    return "other"
 
 
 def classify_df(df: pd.DataFrame) -> pd.Series:
