@@ -3,7 +3,9 @@
 Trace des choix, corrections et exclusions, pour la section « Méthode et limites » du visuel final.
 Chaque entrée : ce qui a changé, pourquoi, effet mesuré.
 
-## Périmètre de la collecte principale (en cours)
+> **Noms dans le code.** Depuis le 09/12/2026, le code est en anglais (section 16). Les entrées plus anciennes citent les noms d'origine. Correspondances : `jet_prive` → `private_jet`, `etat` → `state`, `autre` → `other` ; scénarios `bas_impact` / `haut_impact` → `low` / `high` ; méthodes `table_estimation` → `bizjet_table`, `openap_ajuste` → `openap_scaled`, `non_couvert` → `not_covered`, suffixe `_recale` → `_calibrated` ; `pour_les_reticents.csv` → `mode_comparison.csv` ; dossier `visuel/` → `carousel/`.
+
+## Périmètre de la collecte principale
 
 - **Aéroports** : 23 (liste dans `data/reference/collect_airports.txt`) : 11 français, 8 grands hubs européens (Londres, Amsterdam, Bruxelles, Madrid, Barcelone, Milan, Rome, Genève), 4 aéroports d'aviation d'affaires (Le Bourget, Cannes-Mandelieu, Farnborough, Luton).
 - **Période** : semaine du 22 au 28/11/2026 (UTC). Départs uniquement.
@@ -191,6 +193,21 @@ L'échantillon d'un jour ne montrait pas ces problèmes ; 5,5 jours sur 23 aéro
   - beaucoup de passagers ne paient pas leur place : jet d'entreprise, invités du propriétaire, salariés. Diviser par 2,77 donnait un « prix par siège » qui n'existe pas.
 - **Notes de bas de slide** réécrites en langage courant.
 
+### 16. Nettoyage pour publication (09/12/2026)
+- **Code en anglais** : identifiants, commentaires, messages, catégories, colonnes de sortie et en-têtes des tables de référence. La documentation reste en français. Pipeline 02 → 04 relancé : **chiffres identiques** (×13, 984 vols, 0,6 %, 1 056 jours, 1 898 jets dont 1 896 avec CO₂).
+- **Fourchette du ×13**, calculée sur les mêmes vols, même scénario des deux côtés :
+
+  | Scénario | Passagers par jet | Remplissage des avions de ligne | Rapport |
+  |---|---|---|---|
+  | bas | 4,7 | 90 % | **×9** |
+  | central | 2,77 | 82 % | **×13** |
+  | haut | 1 | 70 % | **×32** |
+
+  Ajoutée en note de la slide 1 et dans le README.
+- **Samedi 28/11 vérifié** (sans appel API, sur les fichiers déjà collectés) : les départs bruts ne baissent que de 10 % (4 405 contre ~4 900), et tous les aéroports ont leur fichier. Seuls les jets privés chutent de moitié (157 contre ~290). C'est donc le trafic réel, pas un trou de collecte : le samedi est un jour creux pour l'aviation d'affaires (le dimanche, lui, est normal : 287 jets).
+- **Trou de collecte trouvé : Bruxelles, lundi 23/11**, 19 départs contre ~240 les autres jours. Le fichier existe mais OpenSky n'a presque rien renvoyé pour ce jour. Redemandé le 09/12 (1 appel, ~30 crédits) : toujours 19 vols. Le trou est dans les données d'OpenSky, il n'est pas récupérable. Environ 220 vols manquent, surtout commerciaux. Effet négligeable sur les rapports (médianes), léger sous-comptage sur les totaux. Ajouté aux limites du README.
+- **Outillage** : `pyproject.toml`, lint `ruff`, tests lancés automatiquement sur GitHub (GitHub Actions) avec un passage complet du pipeline sur données de démonstration, script `scripts/run_pipeline.py` pour enchaîner les étapes 02 à 04.
+
 ## Loi Climat et vols « évitables en train »
 
 - **Contexte** : depuis 2023, la loi Climat et résilience (article 145) interdit les vols intérieurs quand un train fait le trajet en moins de 2 h 30. Les vols assurant surtout des **correspondances** en sont exemptés. Résultat : plus aucun vol Orly → Lyon, Bordeaux ou Nantes. À CDG, les vols courts restants sont des correspondances vers le long-courrier.
@@ -231,6 +248,7 @@ Avec 2 passagers, le rapport est resté entre ×18 et ×20 à chaque correction 
 - **Types sans valeur de référence** : E-Jets (E170 à E195), 747-8, A300/A310 (proxy 767), A340-600, et tous les jets d'affaires (table Conklin & de Decker, non confrontée à des mesures de vol). Pas de source publique trouvée.
 - **Vols sans type d'avion** (11 % des vols, absents de la base OpenSky) : non récupérables avec les sources actuelles.
 - **Turbopropulseurs d'affaires classés « autre »** : King Air (BE20, B350), Dornier 328Jet (J328). Ils sont exclus des jets privés, ce qui est prudent.
+- **Bruxelles, lundi 23/11** : ~220 départs absents des données OpenSky (section 16). Non récupérable.
 - **Type d'avion erroné dans la base** : quelques icao24 pointent vers un mauvais modèle (un ATR 72 « China Airlines » Rome → Taipei ; un DA40 sous indicatif VistaJet). Rares, non corrigeables automatiquement.
 
 ## Points techniques (sans effet sur les chiffres)

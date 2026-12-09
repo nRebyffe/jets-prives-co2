@@ -22,4 +22,4 @@ credentials*.json
 *.egg-info/
 
 # Sorties régénérables du carrousel
-visuel/export/
+carousel/export/
