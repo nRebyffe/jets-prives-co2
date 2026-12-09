@@ -1,0 +1,26 @@
+# Aéroports dont on collecte les départs (code OACI). Une ligne = un aéroport.
+# Gros hubs commerciaux
+LFPG   # Paris CDG
+LFPO   # Paris Orly
+LFLL   # Lyon
+LFML   # Marseille
+LFMN   # Nice
+LFBO   # Toulouse
+LFBD   # Bordeaux
+LFRS   # Nantes
+LFRN   # Rennes
+LFQQ   # Lille
+LFST   # Strasbourg
+EBBR   # Bruxelles
+EGLL   # Londres Heathrow
+EHAM   # Amsterdam
+LEMD   # Madrid
+LEBL   # Barcelone
+LIML   # Milan Linate
+LIRF   # Rome Fiumicino
+LSGG   # Genève
+# Aviation d'affaires (jets privés)
+LFPB   # Paris Le Bourget
+LFMD   # Cannes Mandelieu
+EGLF   # Farnborough
+EGGW   # Londres Luton

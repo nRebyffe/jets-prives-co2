@@ -1,0 +1,5 @@
+openap>=2.6
+pandas>=2.0,<3  # pandas 3.x bloqué par Smart App Control (Windows)
+numpy>=1.26
+requests>=2.31
+pytest>=8.0

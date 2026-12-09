@@ -1,0 +1,25 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+# Données lourdes ou régénérables
+data/raw/
+data/processed/
+data/outputs/
+data/demo/
+data/reference/airports.csv
+data/reference/aircraft_db.csv
+
+# Secrets : ne jamais versionner
+credentials*.json
+*.secret
+.env.*
+
+# Outils
+.pytest_cache/
+.vscode/
+.claude/
+*.egg-info/
+
+# Sorties régénérables du carrousel
+visuel/export/
